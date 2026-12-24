@@ -258,6 +258,20 @@ registry.find("add");    // Optional<ToolInvoker>; empty if the name is unknown
 - **Input.** `null` or a `null` element gives `NullPointerException`. An empty collection gives an empty registry. Later changes to the input collection do not change the registry.
 - **No stability guarantee.** The `runtime` package is for internal use by Maegae. Classes in it are public only because the future server class needs them. Do not depend on it in application code.
 
+#### MCP message dispatcher (in progress)
+
+The dispatcher turns a JSON-RPC message body (text) into a reply body or "no reply". Its public surface is `McpMessageHandler` and `McpOutcome` (package `dev.nexcraft.maegae.transport`) and `McpDispatcher.create()` (package `dev.nexcraft.maegae.protocol`). `McpDispatcher` is for internal use by Maegae. There is no stability guarantee for it.
+
+- `McpMessageHandler.handle(String)` returns `McpOutcome.Reply` (a complete JSON-RPC response body) or `McpOutcome.NoReply`. A transport decides what these mean in its protocol. The dispatcher is stateless and thread safe.
+- A valid notification and a valid client response (`result` or `error`) get `NoReply`.
+- A request with an unknown method gets "Method not found" (-32601) and the request id.
+- Invalid JSON gets "Parse error" (-32700) with a `null` id.
+- An invalid message gets "Invalid Request" (-32600) with a `null` id. The framing code cannot read the id of an invalid message. This includes a message without `id` that is not a valid notification.
+- JSON-RPC batching is not supported (MCP removed it in 2025-06-18). A JSON array body, empty or not, gets "Invalid Request".
+- A body over the size limit (1 MiB of UTF-8) or nested over the depth limit (64) gets "Invalid Request".
+- An unexpected `RuntimeException` gets "Internal error" (-32603). Replies never contain text from the request or from an exception.
+- No MCP method (`initialize`, `tools/list`, `tools/call`) is implemented yet. Every request gets "Method not found". No transport exists in core.
+
 **Target and status.** The v1 target is MCP protocol version 2025-11-25. The dispatcher and the transport are **not implemented**. A registry exists, but nothing uses it yet. Today the processor generates metadata and adapters that application code can call directly. No MCP server runs yet.
 
 **Limitations.**
